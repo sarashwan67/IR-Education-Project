@@ -1,0 +1,8 @@
+Query Type,Query Phrase,Document,Similarity Score,Rank
+Phrase,online learning,d1,1.0,1
+Phrase,online learning,d5,0.4476,2
+Phrase,online learning,d2,0.4226,3
+Phrase,online learning,d9,0.1938,4
+Phrase,student assessment,d3,0.4226,1
+Phrase,student assessment,d5,0.3051,2
+Phrase,student assessment,d8,0.2731,3
