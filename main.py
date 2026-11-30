@@ -11,7 +11,7 @@ pipeline = [
     ("Member 2 - Positional Inverted Index", "positional_index.py"),
     ("Member 3 - TF, DF and IDF", "tf_df_idf.py"),
     ("Member 4 - TF-IDF and Normalization", "tf_idf_normalization.py"),
-    ("Member 5 - Phrase Queries and Similarity", "query_processing.py"),
+    ("Member 5 - Phrase and Term Queries and Similarity", "query_processing.py"),
     ("Member 6 - Boolean Queries and Integration", "boolean_queries.py"),
 ]
 
