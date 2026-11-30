@@ -1,0 +1,5 @@
+Query Type,Query,Document,Similarity Score,Rank
+AND,online learning AND student assessment,d5,0.5322,1
+AND NOT,online learning AND NOT student assessment,d1,1.0,1
+AND NOT,online learning AND NOT student assessment,d2,0.4226,2
+AND NOT,online learning AND NOT student assessment,d9,0.1938,3

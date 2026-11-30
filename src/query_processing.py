@@ -4,9 +4,10 @@ from pyspark.sql.functions import col
 import ast
 import os
 import csv
+import sys
 
-os.environ['PYSPARK_PYTHON'] = r'C:\Users\lenovo\AppData\Local\Programs\Python\Python310\python.exe'
-os.environ['PYSPARK_DRIVER_PYTHON'] = r'C:\Users\lenovo\AppData\Local\Programs\Python\Python310\python.exe'
+os.environ["PYSPARK_PYTHON"] = sys.executable
+os.environ["PYSPARK_DRIVER_PYTHON"] = sys.executable
 
 
 spark = SparkSession.builder \
