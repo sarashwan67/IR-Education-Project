@@ -7,7 +7,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 OUTPUT_DIR = BASE_DIR / "output"
 
-st.set_page_config(page_title="IR Education Project", layout="wide", page_icon="🎓")
+st.set_page_config(page_title="IR Education Project", layout="wide")
 
 
 custom_css = """

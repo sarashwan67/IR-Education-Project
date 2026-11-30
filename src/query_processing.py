@@ -69,7 +69,15 @@ def compute_similarity_spark(phrase, matched_docs):
     
     query_tfidf = {t: 1.0 * idf_dict.get(t, 0) for t in tokens}
     q_length = math.sqrt(sum(val**2 for val in query_tfidf.values()))
-    norm_q_weights = {t: val / q_length for t, val in query_tfidf.items()}
+  
+    if q_length == 0:
+        print("Warning: Query has zero TF-IDF length.")
+        return 0, {}, {}
+
+    norm_q_weights = {
+        t: val / q_length
+        for t, val in query_tfidf.items()
+    }
     
     norm_dict = {}
     norm_rows = norm_df.collect()
@@ -222,34 +230,61 @@ def save_results_to_csv(filename, results_data):
 
 if __name__ == "__main__":
     all_results = []
-    
+
     phrase_queries = ["online learning", "student assessment"]
+
     for q in phrase_queries:
-        run_query(q)
-        
+        print(f"\nProcessing phrase query: {q}")
+
         matches = get_phrase_matches_spark(q)
+
+        if not matches:
+            print(f"No documents found for phrase: '{q}'")
+            continue
+
+        run_query(q)
+
         q_len, norm_q, sims = compute_similarity_spark(q, matches)
+
+        if q_len == 0 or not sims:
+            print(f"Cannot calculate similarity for: '{q}'")
+            continue
+
         ranking = sorted(sims, key=lambda x: x[1], reverse=True)
+
         for rank, (doc, score) in enumerate(ranking, 1):
             all_results.append(["Phrase", q, doc, score, rank])
 
     term_to_search = "online"
+
+    print(f"\nProcessing term query: {term_to_search}")
+
     run_term_query(term_to_search)
-    
-    idf_val = idf_dict.get(term_to_search, 0)
-    term_row = norm_df.filter(col("term") == term_to_search).collect()
-    row = term_row[0]
-    doc_cols = [c for c in norm_df.columns if c != 'term']
-    sims = []
-    for doc in doc_cols:
-        score = row[doc]
-        if score > 0:
-            sims.append((doc, round(score, 4)))
-    ranking = sorted(sims, key=lambda x: x[1], reverse=True)
-    for rank, (doc, score) in enumerate(ranking, 1):
-        all_results.append(["Term", term_to_search, doc, score, rank])
+
+    term_row = norm_df.filter(
+        col("term") == term_to_search
+    ).collect()
+
+    if term_row:
+        row = term_row[0]
+        doc_cols = [c for c in norm_df.columns if c != 'term']
+
+        sims = []
+
+        for doc in doc_cols:
+            score = row[doc]
+
+            if score > 0:
+                sims.append((doc, round(score, 4)))
+
+        ranking = sorted(sims, key=lambda x: x[1], reverse=True)
+
+        for rank, (doc, score) in enumerate(ranking, 1):
+            all_results.append(["Term", term_to_search, doc, score, rank])
+    else:
+        print(f"Term '{term_to_search}' was not found in the dataset.")
 
     save_results_to_csv('query_results.csv', all_results)
-    
+
     spark.stop()
     print("\nSpark Session stopped.")

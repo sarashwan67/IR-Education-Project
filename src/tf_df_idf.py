@@ -37,9 +37,12 @@ tf_df = spark.createDataFrame(tf_results, columns)
 
 tf_matrix = tf_df.groupBy("term").pivot("doc_id").sum("raw_tf")
 tf_matrix = tf_matrix.fillna(0)
-num_of_docs = 10
-doc_columns = [f"d{i}" for i in range(1, num_of_docs + 1)]
-tf_matrix = tf_matrix.select("term", *doc_columns)
+# Dynamically detect document columns
+doc_columns = [c for c in tf_matrix.columns if c != "term"]
+
+# Get actual document count
+num_of_docs = len(doc_columns)
+
 tf_matrix = tf_matrix.orderBy("term")
 
 print("RAW TERM FREQUENCY MATRIX")
@@ -63,7 +66,11 @@ df_idf_matrix.show(100, truncate=False)
 # Inverse Document Frequency
 
 df_idf_matrix = df_idf_matrix.withColumn(
-    "idf", F.round(F.log10(num_of_docs / F.col("df")), 4)
+    "idf",
+    F.when(
+        F.col("df") > 0,
+        F.round(F.log10(F.lit(num_of_docs) / F.col("df")), 4)
+    ).otherwise(0)
 )
 
 print("DOCUMENT FREQUENCY AND INVERSE DOCUMENT FREQUENCY")

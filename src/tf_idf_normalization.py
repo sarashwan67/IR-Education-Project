@@ -10,16 +10,15 @@ OUTPUT_DIR = BASE_DIR / "output"
 tf = pd.read_csv(OUTPUT_DIR / "tf_matrix.csv")
 df_idf = pd.read_csv(OUTPUT_DIR / "df_idf_matrix.csv")
 
-# Document columns
-doc_columns = [f"d{i}" for i in range(1, 11)]
+# Dynamically detect document columns
+doc_columns = [c for c in tf.columns if c != "term"]
 
 # Check input structure
 assert "term" in tf.columns, "term column is missing from TF matrix"
 assert "term" in df_idf.columns, "term column is missing from DF-IDF matrix"
 assert "idf" in df_idf.columns, "idf column is missing from DF-IDF matrix"
 
-for doc in doc_columns:
-    assert doc in tf.columns, f"{doc} is missing from TF matrix"
+assert doc_columns, "No document columns found in TF matrix"
 
 # Merge TF with IDF
 merged = tf.merge(
