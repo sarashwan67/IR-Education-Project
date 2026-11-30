@@ -17,6 +17,7 @@ spark = SparkSession.builder \
 
 pos_df = spark.read.csv('output/positional_index.csv', header=True, inferSchema=False)
 
+
 def parse_postings(row):
     term = row['term']
     postings_str = row['postings']
@@ -61,6 +62,8 @@ def get_phrase_matches_spark(phrase):
         
     return matched_docs
 
+
+
 def compute_similarity_spark(phrase, matched_docs):
     tokens = phrase.lower().split()
     
@@ -85,7 +88,9 @@ def compute_similarity_spark(phrase, matched_docs):
     broadcast_q_weights = spark.sparkContext.broadcast(norm_q_weights)
     
     matched_rdd = spark.sparkContext.parallelize(list(matched_docs.keys()))
-    
+
+
+
     def calc_dot_product(doc_id):
         b_norm = broadcast_norm.value
         b_q = broadcast_q_weights.value
@@ -97,24 +102,113 @@ def compute_similarity_spark(phrase, matched_docs):
     similarity_rdd = matched_rdd.map(calc_dot_product)
     return q_length, norm_q_weights, similarity_rdd.collect()
 
+
+
+
 def run_query(phrase):
+    tokens = phrase.lower().split()
+    phrase_len = len(tokens)
+    
     print(f"\n{'='*40}")
     print(f"Phrase Query: '{phrase}'")
     print(f"{'='*40}")
     
     matches = get_phrase_matches_spark(phrase)
-    print(f"Matched Documents: {list(matches.keys())}")
-    print(f"Starting Positions: {matches}")
     
+    print(f"\nPhrase query: \"{phrase}\"")
+    print(f"{'Matched document':<20} | {'Starting positions':<20} | {'Phrase token ranges'}")
+    print("-" * 65)
+    
+    for doc in sorted(matches.keys()):
+        positions = matches[doc]
+        
+        pos_str = ", ".join(map(str, positions))
+        
+        ranges = [f"{p}-{p + phrase_len - 1}" for p in positions]
+        range_str = ", ".join(ranges)
+        
+        print(f"{doc:<20} | {pos_str:<20} | {range_str}")
+
+
     q_len, norm_q, sims = compute_similarity_spark(phrase, matches)
     
-    print(f"Query Vector Length: {round(q_len, 6)}")
-    print(f"Normalized Query Weights: {norm_q}")
+    print(f"\nQuery vector length = {q_len:.6f}\n")
     
-    print("Similarity & Ranking:")
+    print(f"{'Query term':<15} | {'Weighted TF':<12} | {'Query TF-IDF':<15} | {'Normalized query weight'}")
+    print("-" * 75)
+    for t in tokens:
+        weighted_tf = 1.0
+        q_tfidf = weighted_tf * idf_dict.get(t, 0)
+        norm_weight = q_tfidf / q_len
+        print(f"{t:<15} | {weighted_tf:<12.4f} | {q_tfidf:<15.4f} | {norm_weight:.4f}")
+        
+    print("\n")
+    
+    print(f"{'Matched document':<20} | {'Similarity'}")
+    print("-" * 35)
+    
     ranking = sorted(sims, key=lambda x: x[1], reverse=True)
     for doc, score in ranking:
-        print(f"  {doc}: {score}")
+        print(f"{doc:<20} | {score:.4f}")
+        
+    print("\n")
+    
+    ranking_str = " > ".join([doc for doc, score in ranking])
+    print(f"Ranking (highest similarity first): {ranking_str}")
+    print("="*50)
+
+
+
+def run_term_query(term):
+    term = term.lower()
+    print(f"\n{'='*40}")
+    print(f"Term Query: '{term}'")
+    print(f"{'='*40}")
+
+    idf_val = idf_dict.get(term, 0)
+    if idf_val == 0:
+        print(f"Term '{term}' not found in the collection.")
+        return
+
+    weighted_tf = 1.0
+    query_tfidf = weighted_tf * idf_val
+    q_length = query_tfidf  
+    norm_q_weight = 1.0     
+
+    print(f"Query vector length = {q_length:.6f}\n")
+    print(f"{'Query term':<15} | {'Weighted TF':<12} | {'Query TF-IDF':<15} | {'Normalized query weight'}")
+    print("-" * 75)
+    print(f"{term:<15} | {weighted_tf:<12.4f} | {query_tfidf:<15.4f} | {norm_q_weight:.4f}")
+
+    term_row = norm_df.filter(col("term") == term).collect()
+
+    print("\n")
+    print(f"{'Matched document':<20} | {'Similarity'}")
+    print("-" * 35)
+
+    if not term_row:
+        print("No documents found.")
+        return
+
+    row = term_row[0]
+    doc_cols = [c for c in norm_df.columns if c != 'term']
+
+    similarities = []
+    for doc in doc_cols:
+        score = row[doc]
+        if score > 0:
+            similarities.append((doc, round(score, 4)))
+
+    ranking = sorted(similarities, key=lambda x: x[1], reverse=True)
+    for doc, score in ranking:
+        print(f"{doc:<20} | {score:.4f}")
+
+    ranking_str = " > ".join([doc for doc, score in ranking])
+    print(f"\nRanking (highest similarity first): {ranking_str}")
+    print("="*50)
+
+
+
 
 def save_results_to_csv(filename, results_data):
     with open(f'output/{filename}', mode='w', newline='', encoding='utf-8') as file:
@@ -124,29 +218,38 @@ def save_results_to_csv(filename, results_data):
         for item in results_data:
             writer.writerow(item)
 
+
+
 if __name__ == "__main__":
     all_results = []
-    phrase_queries = ["online learning", "student assessment"]
     
+    phrase_queries = ["online learning", "student assessment"]
     for q in phrase_queries:
-        print(f"\n{'='*40}")
-        print(f"Phrase Query: '{q}'")
-        print(f"{'='*40}")
+        run_query(q)
         
         matches = get_phrase_matches_spark(q)
-        print(f"Matched Documents: {list(matches.keys())}")
-        print(f"Starting Positions: {matches}")
-        
         q_len, norm_q, sims = compute_similarity_spark(q, matches)
-        print(f"Query Vector Length: {round(q_len, 6)}")
-        print(f"Normalized Query Weights: {norm_q}")
-        
-        print("Similarity & Ranking:")
         ranking = sorted(sims, key=lambda x: x[1], reverse=True)
         for rank, (doc, score) in enumerate(ranking, 1):
-            print(f"  {rank}. {doc}: {score}")
             all_results.append(["Phrase", q, doc, score, rank])
+
+    term_to_search = "online"
+    run_term_query(term_to_search)
+    
+    idf_val = idf_dict.get(term_to_search, 0)
+    term_row = norm_df.filter(col("term") == term_to_search).collect()
+    row = term_row[0]
+    doc_cols = [c for c in norm_df.columns if c != 'term']
+    sims = []
+    for doc in doc_cols:
+        score = row[doc]
+        if score > 0:
+            sims.append((doc, round(score, 4)))
+    ranking = sorted(sims, key=lambda x: x[1], reverse=True)
+    for rank, (doc, score) in enumerate(ranking, 1):
+        all_results.append(["Term", term_to_search, doc, score, rank])
 
     save_results_to_csv('query_results.csv', all_results)
     
     spark.stop()
+    print("\nSpark Session stopped.")
